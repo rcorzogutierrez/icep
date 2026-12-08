@@ -309,6 +309,11 @@ export const translations = {
       inviteRedemptionsLabel: 'se unieron con este código',
       inviteExpiresOn: 'Vence el',
       inviteNoActive: 'Todavía no hay un código activo para este curso.',
+      emailInviteCardTitle: 'Invitar por email',
+      emailInviteCardSubtitle:
+        'Para un estudiante que no logra autoinscribirse con el código de clase — el link lo matricula directo en este curso.',
+      sendEmailInvite: 'Enviar invitación',
+      emailInviteAnother: 'Invitar a otro estudiante',
       errorInviteGeneric:
         'El curso se creó, pero no pudimos generar su código de invitación. Podés generarlo desde Gestionar → Estudiantes.',
       unsavedChangesNotice: 'Tenés cambios sin guardar en este curso.',
@@ -799,6 +804,11 @@ export const translations = {
       inviteRedemptionsLabel: 'joined with this code',
       inviteExpiresOn: 'Expires on',
       inviteNoActive: "There's no active code for this course yet.",
+      emailInviteCardTitle: 'Invite by email',
+      emailInviteCardSubtitle:
+        "For a student who can't join with the class code — the link enrolls them directly in this course.",
+      sendEmailInvite: 'Send invitation',
+      emailInviteAnother: 'Invite another student',
       errorInviteGeneric:
         "The course was created, but we couldn't generate its invite code. You can generate it from Manage → Students.",
       unsavedChangesNotice: 'You have unsaved changes in this course.',

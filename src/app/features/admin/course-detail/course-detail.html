@@ -155,6 +155,55 @@
           </div>
 
           <div class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+            <div>
+              <h3 class="text-sm font-semibold text-text">
+                {{ i18n.t('adminCourses', 'emailInviteCardTitle') }}
+              </h3>
+              <p class="mt-0.5 text-sm text-text-muted">
+                {{ i18n.t('adminCourses', 'emailInviteCardSubtitle') }}
+              </p>
+            </div>
+
+            @if (createdEmailInviteCode(); as code) {
+              <div class="mt-4">
+                <app-invite-code-card [code]="code">
+                  <app-button
+                    variant="secondary"
+                    size="sm"
+                    class="w-fit"
+                    (pressed)="createdEmailInviteCode.set(null)"
+                  >
+                    {{ i18n.t('adminCourses', 'emailInviteAnother') }}
+                  </app-button>
+                </app-invite-code-card>
+              </div>
+            } @else {
+              <div class="mt-4 grid gap-3 sm:grid-cols-[1fr_auto]">
+                <div class="flex flex-col gap-1">
+                  <label for="course-invite-email" class="text-sm font-medium text-text">{{
+                    i18n.t('invitationsPage', 'emailLabel')
+                  }}</label>
+                  <input
+                    id="course-invite-email"
+                    type="email"
+                    class="h-10 rounded-xl border border-border bg-surface shadow-sm px-3 text-sm text-text focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+                    [value]="emailInviteAddress()"
+                    (input)="emailInviteAddress.set($any($event.target).value)"
+                  />
+                </div>
+                <app-button
+                  class="self-end"
+                  [loading]="creatingEmailInvite()"
+                  [disabled]="!emailInviteAddress().trim()"
+                  (pressed)="onCreateEmailInvite()"
+                >
+                  {{ i18n.t('adminCourses', 'sendEmailInvite') }}
+                </app-button>
+              </div>
+            }
+          </div>
+
+          <div class="rounded-2xl border border-border bg-surface p-5 shadow-sm">
             <app-transfer-list
               [availableItems]="availableStudentOptions()"
               [selectedItems]="selectedStudentOptions()"

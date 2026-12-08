@@ -8,6 +8,11 @@ import type {
   InvitationStatus,
 } from '../../core/invitations/invitations.model';
 import { InvitationsService } from '../../core/invitations/invitations.service';
+import {
+  isEmailAlreadyInvited,
+  isEmailRegistered,
+  isInvitationExpired,
+} from '../../core/invitations/invitations.util';
 import { UserProfileService } from '../../core/users/user-profile.service';
 import { UsersService } from '../../core/users/users.service';
 import { ActionMenu } from '../../shared/components/action-menu/action-menu';
@@ -57,11 +62,7 @@ export class Invitations {
 
   /** true si es "pending" y ya pasó su expiresAt — no se puede canjear aunque el status siga "pending" (ver firestore.rules). */
   protected isExpired(invitation: Invitation): boolean {
-    return (
-      invitation.status === 'pending' &&
-      invitation.expiresAt != null &&
-      invitation.expiresAt.toMillis() < Date.now()
-    );
+    return isInvitationExpired(invitation);
   }
 
   protected statusClassFor(invitation: Invitation): string {
@@ -140,8 +141,7 @@ export class Invitations {
 
   /** Ya existe una cuenta con ese email (comparación case-insensitive). */
   private isEmailRegistered(email: string): boolean {
-    const normalized = email.trim().toLowerCase();
-    return this.usersService.users().some((user) => user.email?.toLowerCase() === normalized);
+    return isEmailRegistered(this.usersService.users(), email);
   }
 
   /**
@@ -153,16 +153,7 @@ export class Invitations {
    * venció/fue revocado), así que un duplicado acá nunca es necesario.
    */
   private isEmailAlreadyInvited(email: string, excludeCode?: string): boolean {
-    const normalized = email.trim().toLowerCase();
-    return this.invitationsService
-      .invitations()
-      .some(
-        (invitation) =>
-          invitation.code !== excludeCode &&
-          invitation.status === 'pending' &&
-          !this.isExpired(invitation) &&
-          invitation.email.toLowerCase() === normalized,
-      );
+    return isEmailAlreadyInvited(this.invitationsService.invitations(), email, excludeCode);
   }
 
   protected async onCreate(): Promise<void> {
