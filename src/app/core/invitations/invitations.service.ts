@@ -15,6 +15,7 @@ import {
   where,
 } from 'firebase/firestore';
 import { AuthService } from '../auth/auth.service';
+import { CourseStudentsService } from '../courses/course-students.service';
 import { FIREBASE_FIRESTORE } from '../firebase/firebase.tokens';
 import type { Locale } from '../i18n/translations';
 import { UserProfileService } from '../users/user-profile.service';
@@ -29,6 +30,7 @@ export class InvitationsService {
   private readonly firestore = inject(FIREBASE_FIRESTORE);
   private readonly authService = inject(AuthService);
   private readonly userProfileService = inject(UserProfileService);
+  private readonly courseStudentsService = inject(CourseStudentsService);
 
   private readonly _invitations = signal<Invitation[]>([]);
   private readonly _loading = signal(true);
@@ -86,8 +88,23 @@ export class InvitationsService {
     });
   }
 
-  /** Crea una invitación. El caller debe validar antes que el rol y las materias elegidas estén permitidos para su propio rol. */
-  async create(email: string, role: InvitableRole, subjectIds: string[]): Promise<string> {
+  /**
+   * Crea una invitación. El caller debe validar antes que el rol y las
+   * materias elegidas estén permitidos para su propio rol.
+   *
+   * `courseId`/`courseName`: solo tiene sentido con rol "student" — liga la
+   * invitación a un curso puntual, para matricular automáticamente al
+   * canjear (ver `redeemAndCreateProfile`), sin paso manual aparte en
+   * Cursos. Pensado para el estudiante que no logra autoinscribirse con el
+   * código de clase del curso (ver CourseDetail, pestaña Estudiantes).
+   */
+  async create(
+    email: string,
+    role: InvitableRole,
+    subjectIds: string[],
+    courseId?: string,
+    courseName?: string,
+  ): Promise<string> {
     const user = this.authService.user();
     if (!user) {
       throw new Error('No hay sesión activa.');
@@ -105,6 +122,7 @@ export class InvitationsService {
       expiresAt: Timestamp.fromMillis(Date.now() + INVITATION_TTL_MS),
       usedByUid: null,
       usedAt: null,
+      ...(role === 'student' && courseId ? { courseId, courseName: courseName ?? '' } : {}),
     });
     return code;
   }
@@ -122,7 +140,12 @@ export class InvitationsService {
   async redeem(
     code: string,
     uid: string,
-  ): Promise<{ role: InvitableRole; subjectIds: string[] } | null> {
+  ): Promise<{
+    role: InvitableRole;
+    subjectIds: string[];
+    courseId?: string;
+    courseName?: string;
+  } | null> {
     const ref = doc(this.firestore, 'invitations', code);
     let snapshot;
     try {
@@ -141,13 +164,15 @@ export class InvitationsService {
 
     const role = snapshot.data()['role'] as InvitableRole;
     const subjectIds = (snapshot.data()['subjectIds'] as string[] | undefined) ?? [];
+    const courseId = snapshot.data()['courseId'] as string | undefined;
+    const courseName = snapshot.data()['courseName'] as string | undefined;
     try {
       await updateDoc(ref, { status: 'used', usedByUid: uid, usedAt: serverTimestamp() });
     } catch (error) {
       console.error('[InvitationsService] redeem: could not mark invitation used:', error);
       return null;
     }
-    return { role, subjectIds };
+    return { role, subjectIds, courseId, courseName };
   }
 
   revoke(code: string) {
@@ -165,7 +190,12 @@ export class InvitationsService {
     return deleteDoc(doc(this.firestore, 'invitations', code));
   }
 
-  /** Canjea el código y crea el perfil del usuario en un solo paso. true si funcionó. */
+  /**
+   * Canjea el código y crea el perfil del usuario en un solo paso; si la
+   * invitación venía atada a un curso (ver `create`), matricula también de
+   * una vez — mismo resultado que el código de clase, con la ventaja de
+   * poder dirigirse a un email puntual. true si funcionó.
+   */
   async redeemAndCreateProfile(code: string, user: User, locale: Locale): Promise<boolean> {
     const redeemed = await this.redeem(code, user.uid);
     if (!redeemed) {
@@ -178,6 +208,20 @@ export class InvitationsService {
       code,
       locale,
     );
+    if (redeemed.courseId) {
+      try {
+        await this.courseStudentsService.assign(
+          redeemed.courseId,
+          user.uid,
+          user.displayName ?? user.email ?? '',
+        );
+      } catch (error) {
+        // No crítico: el perfil ya quedó creado; en el peor caso un admin
+        // tiene que matricularlo a mano desde Cursos (mismo fallback que
+        // siempre existió para una invitación sin curso).
+        console.error('[InvitationsService] redeem: could not enroll in course:', error);
+      }
+    }
     return true;
   }
 }

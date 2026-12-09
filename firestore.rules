@@ -41,6 +41,21 @@ service cloud.firestore {
     // ya no comparten permiso de escritura. El id de courseSubjectTeachers
     // no incluye el teacherId (a lo sumo un profesor por oferta), así que
     // hace falta `get()` y comparar el campo, no alcanza con `exists()`.
+    // Alta propia vía invitación individual (atada a email) con curso
+    // pre-asignado: mismo rol que isActiveCourseInvitationFor, para el caso
+    // en que un estudiante no logra autoinscribirse con el código de clase
+    // y un admin/profesor le manda en cambio una invitación individual ya
+    // ligada a este curso (ver invitations/{code}, campo courseId). A
+    // diferencia del código de clase, acá no hace falta revisar vigencia de
+    // nuevo: "usedByUid" ya certifica que ESTA invitación puntual fue
+    // canjeada por justo este uid (y ese canje, a su vez, ya validó
+    // vigencia al crear el perfil).
+    function isIndividualInvitationBoundTo(courseId, uid) {
+      let code = get(/databases/$(database)/documents/users/$(uid)).data.invitationCode;
+      let inv = get(/databases/$(database)/documents/invitations/$(code)).data;
+      return inv.usedByUid == uid && inv.get('courseId', null) == courseId;
+    }
+
     function teachesCourseSubject(courseId, subjectId) {
       let id = courseId + '_' + subjectId;
       return exists(/databases/$(database)/documents/courseSubjectTeachers/$(id)) &&
@@ -139,7 +154,17 @@ service cloud.firestore {
         && request.resource.data.expiresAt > request.time
         && request.resource.data.expiresAt < request.time + duration.value(30, 'd')
         && ((isAdmin() && request.resource.data.role in ['student', 'teacher'])
-            || (isTeacher() && request.resource.data.role == 'student'));
+            || (isTeacher() && request.resource.data.role == 'student'))
+        // courseId/courseName (ver invitations.model.ts): opcional, y solo
+        // para rol "student" — una invitación de profesor nunca se liga a
+        // un curso puntual.
+        && (request.resource.data.get('courseId', null) == null
+            || (request.resource.data.role == 'student'
+                && request.resource.data.courseId is string
+                && request.resource.data.courseId.size() > 0
+                && request.resource.data.courseName is string
+                && request.resource.data.courseName.size() > 0
+                && request.resource.data.courseName.size() <= 100));
 
       // Canjear: solo el dueño del email al que se dirigió la invitación,
       // mientras no haya vencido, puede marcarse a sí mismo como quien la
@@ -463,6 +488,18 @@ service cloud.firestore {
         && request.resource.data.studentName is string
         && request.resource.data.studentName.size() > 0 && request.resource.data.studentName.size() <= 150
         && isActiveCourseInvitationFor(request.resource.data.courseId, request.auth.uid);
+
+      // Alta propia vía invitación individual con curso pre-asignado (ver
+      // isIndividualInvitationBoundTo arriba e invitations/{code}) — mismo
+      // criterio que el alta por código de clase, para cuando el estudiante
+      // se registró con un link de invitación por email en vez de un
+      // código de curso.
+      allow create: if request.auth != null
+        && request.auth.uid == request.resource.data.studentUid
+        && id == request.resource.data.courseId + '_' + request.resource.data.studentUid
+        && request.resource.data.studentName is string
+        && request.resource.data.studentName.size() > 0 && request.resource.data.studentName.size() <= 150
+        && isIndividualInvitationBoundTo(request.resource.data.courseId, request.auth.uid);
 
       allow delete: if isAdmin() || isTeacher();
     }

@@ -18,4 +18,14 @@ export interface Invitation {
   expiresAt?: Timestamp;
   usedByUid: string | null;
   usedAt: Timestamp | null;
+  /**
+   * Curso al que se matricula automáticamente al canjear (solo rol
+   * "student") — alternativa al código de clase (ver CourseInvitation) para
+   * un estudiante que no logra autoinscribirse con ese método. Ausente =
+   * invitación "suelta", sin curso (el flujo de siempre: admin la asigna a
+   * mano después desde Cursos).
+   */
+  courseId?: string;
+  /** Denormalizado, igual que `courseName` en CourseInvitation. */
+  courseName?: string;
 }

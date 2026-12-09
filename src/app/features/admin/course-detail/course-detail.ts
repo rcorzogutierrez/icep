@@ -4,6 +4,11 @@ import { Router } from '@angular/router';
 import { writeBatch } from 'firebase/firestore';
 import { CourseInvitationsService } from '../../../core/invitations/course-invitations.service';
 import type { CourseInvitation } from '../../../core/invitations/course-invitations.model';
+import { InvitationsService } from '../../../core/invitations/invitations.service';
+import {
+  isEmailAlreadyInvited,
+  isEmailRegistered,
+} from '../../../core/invitations/invitations.util';
 import { CourseStudentsService } from '../../../core/courses/course-students.service';
 import { CourseSubjectTeachersService } from '../../../core/courses/course-subject-teachers.service';
 import { CourseSubjectsService } from '../../../core/courses/course-subjects.service';
@@ -83,6 +88,7 @@ export class CourseDetail {
   protected readonly courseTeachersService = inject(CourseTeachersService);
   protected readonly courseSubjectTeachersService = inject(CourseSubjectTeachersService);
   protected readonly courseInvitationsService = inject(CourseInvitationsService);
+  protected readonly invitationsService = inject(InvitationsService);
   protected readonly subjectsService = inject(SubjectsService);
   protected readonly usersService = inject(UsersService);
   protected readonly i18n = inject(I18nService);
@@ -145,6 +151,49 @@ export class CourseDetail {
       this.toast.error(this.i18n.t('adminCourses', 'errorGeneric'));
     } finally {
       this.revokingInvitationCode.set(null);
+    }
+  }
+
+  /**
+   * Invitación individual por email, ya ligada a este curso (ver
+   * InvitationsService.create/redeemAndCreateProfile) — alternativa al
+   * código de clase de arriba para un estudiante puntual que no logra
+   * autoinscribirse con ese método.
+   */
+  protected readonly emailInviteAddress = signal('');
+  protected readonly creatingEmailInvite = signal(false);
+  protected readonly createdEmailInviteCode = signal<string | null>(null);
+
+  protected async onCreateEmailInvite(): Promise<void> {
+    const course = this.course();
+    const email = this.emailInviteAddress().trim();
+    if (!course || !email) {
+      return;
+    }
+    if (isEmailRegistered(this.usersService.users(), email)) {
+      this.toast.error(this.i18n.t('invitationsPage', 'emailAlreadyRegistered'));
+      return;
+    }
+    if (isEmailAlreadyInvited(this.invitationsService.invitations(), email)) {
+      this.toast.error(this.i18n.t('invitationsPage', 'emailAlreadyInvited'));
+      return;
+    }
+    this.creatingEmailInvite.set(true);
+    try {
+      const code = await this.invitationsService.create(
+        email,
+        'student',
+        [],
+        course.id,
+        course.name,
+      );
+      this.createdEmailInviteCode.set(code);
+      this.emailInviteAddress.set('');
+    } catch (error) {
+      console.error('[CourseDetail]', error);
+      this.toast.error(this.i18n.t('adminCourses', 'errorGeneric'));
+    } finally {
+      this.creatingEmailInvite.set(false);
     }
   }
 
