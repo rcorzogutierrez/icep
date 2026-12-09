@@ -1,6 +1,7 @@
 import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { ActivityLogService } from '../../core/activity-log/activity-log.service';
 import { I18nService } from '../../core/i18n/i18n.service';
 import type {
   InvitableRole,
@@ -58,6 +59,7 @@ export class Invitations {
   protected readonly userProfileService = inject(UserProfileService);
   protected readonly i18n = inject(I18nService);
   private readonly usersService = inject(UsersService);
+  private readonly activityLog = inject(ActivityLogService);
   private readonly toast = inject(ToastService);
 
   /** true si es "pending" y ya pasó su expiresAt — no se puede canjear aunque el status siga "pending" (ver firestore.rules). */
@@ -171,7 +173,9 @@ export class Invitations {
     this.creating.set(true);
     this.copied.set(false);
     try {
-      const code = await this.invitationsService.create(this.email(), this.role(), []);
+      const email = this.email();
+      const code = await this.invitationsService.create(email, this.role(), []);
+      this.activityLog.log('invitation_created', { targetEmail: email });
       this.createdCode.set(code);
       this.email.set('');
     } catch (error) {
@@ -192,6 +196,7 @@ export class Invitations {
     this.revokingCode.set(invitation.code);
     try {
       await this.invitationsService.revoke(invitation.code);
+      this.activityLog.log('invitation_revoked', { targetEmail: invitation.email });
       this.toast.success(this.i18n.t('invitationsPage', 'revoked'));
       this.clearCreatedCardIfMatches(invitation.code);
     } catch (error) {

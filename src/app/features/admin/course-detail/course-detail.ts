@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, input, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { writeBatch } from 'firebase/firestore';
+import { ActivityLogService } from '../../../core/activity-log/activity-log.service';
 import { CourseInvitationsService } from '../../../core/invitations/course-invitations.service';
 import type { CourseInvitation } from '../../../core/invitations/course-invitations.model';
 import { InvitationsService } from '../../../core/invitations/invitations.service';
@@ -92,6 +93,7 @@ export class CourseDetail {
   protected readonly subjectsService = inject(SubjectsService);
   protected readonly usersService = inject(UsersService);
   protected readonly i18n = inject(I18nService);
+  private readonly activityLog = inject(ActivityLogService);
   private readonly firestore = inject(FIREBASE_FIRESTORE);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
@@ -134,6 +136,7 @@ export class CourseDetail {
     this.generatingInvitation.set(true);
     try {
       await this.courseInvitationsService.create(course.id, course.name);
+      this.activityLog.log('course_invitation_created', { courseName: course.name });
     } catch (error) {
       console.error('[CourseDetail]', error);
       this.toast.error(this.i18n.t('adminCourses', 'errorGeneric'));
@@ -146,6 +149,7 @@ export class CourseDetail {
     this.revokingInvitationCode.set(invitation.code);
     try {
       await this.courseInvitationsService.revoke(invitation.code);
+      this.activityLog.log('course_invitation_revoked', { courseName: invitation.courseName });
     } catch (error) {
       console.error('[CourseDetail]', error);
       this.toast.error(this.i18n.t('adminCourses', 'errorGeneric'));
@@ -187,6 +191,7 @@ export class CourseDetail {
         course.id,
         course.name,
       );
+      this.activityLog.log('invitation_created', { targetEmail: email, courseName: course.name });
       this.createdEmailInviteCode.set(code);
       this.emailInviteAddress.set('');
     } catch (error) {
@@ -512,6 +517,18 @@ export class CourseDetail {
           );
         }
       }
+
+      const courseName = this.course()?.name ?? courseId;
+      studentsToAdd.forEach((studentUid) => {
+        const student = this.students().find((s) => s.uid === studentUid);
+        this.activityLog.log('course_student_assigned', {
+          targetName: student?.displayName ?? student?.email ?? studentUid,
+          courseName,
+        });
+      });
+      studentsToRemove.forEach((cs) => {
+        this.activityLog.log('course_student_removed', { targetName: cs.studentName, courseName });
+      });
 
       this.draftSubjectIds.set(null);
       this.draftStudentIds.set(null);

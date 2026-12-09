@@ -77,6 +77,15 @@
           <svg lucideUsers [size]="18" aria-hidden="true"></svg>
           {{ i18n.t('dashboard', 'adminPanel') }}
         </a>
+        <a
+          routerLink="/admin/activity"
+          routerLinkActive="bg-brand-50 text-brand-700"
+          class="flex items-center gap-2.5 rounded-xl px-3 py-2 text-sm font-medium text-text-muted transition-colors hover:bg-slate-100 hover:text-text"
+          (click)="mobileNavOpen.set(false)"
+        >
+          <svg lucideHistory [size]="18" aria-hidden="true"></svg>
+          {{ i18n.t('shell', 'activityLink') }}
+        </a>
       }
     }
   </ng-template>

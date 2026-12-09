@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
 import { Timestamp } from 'firebase/firestore';
+import { ActivityLogService } from '../../../core/activity-log/activity-log.service';
 import type { CourseInvitation } from '../../../core/invitations/course-invitations.model';
 import { CourseInvitationsService } from '../../../core/invitations/course-invitations.service';
 import { CourseStudentsService } from '../../../core/courses/course-students.service';
@@ -69,6 +70,7 @@ export class AdminCourses {
   protected readonly courseTeachersService = inject(CourseTeachersService);
   protected readonly courseInvitationsService = inject(CourseInvitationsService);
   private readonly usersService = inject(UsersService);
+  private readonly activityLog = inject(ActivityLogService);
   protected readonly i18n = inject(I18nService);
   private readonly router = inject(Router);
   private readonly toast = inject(ToastService);
@@ -188,6 +190,7 @@ export class AdminCourses {
     let courseId: string;
     try {
       courseId = await this.coursesService.create(name, parseLocalDate(start), parseLocalDate(end));
+      this.activityLog.log('course_created', { courseName: name });
       this.name.set('');
       this.startDate.set('');
       this.endDate.set('');
@@ -294,6 +297,7 @@ export class AdminCourses {
     this.removingId.set(course.id);
     try {
       await this.coursesService.remove(course.id);
+      this.activityLog.log('course_deleted', { courseName: course.name });
       this.toast.success(this.i18n.t('adminCourses', 'deleted'));
     } catch (error) {
       console.error('[AdminCourses]', error);

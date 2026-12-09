@@ -1,0 +1,30 @@
+<app-page>
+  <app-page-header [subtitle]="i18n.t('activityLogPage', 'subtitle')">
+    <span pageTitle>{{ i18n.t('activityLogPage', 'title') }}</span>
+  </app-page-header>
+
+  @if (loading()) {
+    <app-loading />
+  } @else if (rows().length === 0) {
+    <p class="text-sm text-text-muted">{{ i18n.t('activityLogPage', 'empty') }}</p>
+  } @else {
+    <ul class="flex flex-col gap-2">
+      @for (row of rows(); track row.id) {
+        <li class="rounded-2xl border border-border bg-surface p-4 shadow-sm">
+          <div class="flex items-start justify-between gap-3">
+            <p class="text-sm font-medium text-text">{{ row.title }}</p>
+            @if (row.createdAt) {
+              <span class="shrink-0 text-xs text-text-muted">{{
+                row.createdAt.toDate() | date: 'medium'
+              }}</span>
+            }
+          </div>
+          <p class="mt-1 text-sm text-text-muted">{{ row.detail }}</p>
+          <p class="mt-1 text-xs text-text-muted">
+            {{ i18n.t('activityLogPage', 'by') }} {{ row.actorName }}
+          </p>
+        </li>
+      }
+    </ul>
+  }
+</app-page>
