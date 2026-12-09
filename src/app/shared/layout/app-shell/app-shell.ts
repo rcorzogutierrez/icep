@@ -29,6 +29,7 @@ import { ToastService } from '../../toast/toast.service';
 import {
   IconBookOpen,
   IconGraduationCap,
+  IconHistory,
   IconLayers,
   IconLayoutDashboard,
   IconLogOut,
@@ -59,6 +60,7 @@ import {
     IconLayers,
     IconUsers,
     IconGraduationCap,
+    IconHistory,
     IconMenu,
     IconX,
     IconLogOut,

@@ -423,6 +423,30 @@ service cloud.firestore {
       allow update, delete: if false;
     }
 
+    // activityLog/{id}: auditoría inmutable de acciones administrativas que
+    // userHistory no cubre — invitaciones, inscripciones manuales a un
+    // curso, alta/baja de cursos/materias (ver activity-log.model.ts).
+    // Solo admin lee (mismo criterio que userHistory); cualquier staff
+    // puede escribir, porque admin y profesor generan estos eventos por
+    // igual (ej. un profesor invitando a un estudiante desde Cursos).
+    // Nunca se edita ni se borra.
+    match /activityLog/{entryId} {
+      allow read: if isAdmin();
+      allow create: if request.auth != null && (isAdmin() || isTeacher())
+        && request.resource.data.actorUid == request.auth.uid
+        && request.resource.data.actorName is string
+        && request.resource.data.actorName.size() <= 150
+        && request.resource.data.type in [
+          'invitation_created', 'invitation_revoked',
+          'course_invitation_created', 'course_invitation_revoked',
+          'course_student_assigned', 'course_student_removed',
+          'course_created', 'course_deleted',
+          'subject_created', 'subject_deleted',
+          'user_removed'
+        ];
+      allow update, delete: if false;
+    }
+
     // gradeComments/{id}: comentarios del profesor a un estudiante en una
     // oferta de curso (ver grade-comments.model.ts) — varios en el tiempo,
     // no un único valor reemplazable. A diferencia de gradeHistory, el

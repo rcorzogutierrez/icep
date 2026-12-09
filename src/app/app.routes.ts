@@ -74,6 +74,12 @@ export const routes: Routes = [
           import('./features/admin/subjects/subjects').then((m) => m.AdminSubjects),
       },
       {
+        path: 'admin/activity',
+        canActivate: [adminGuard],
+        loadComponent: () =>
+          import('./features/admin/activity-log/activity-log').then((m) => m.ActivityLog),
+      },
+      {
         path: 'admin/courses',
         canActivate: [staffGuard],
         loadComponent: () => import('./features/admin/courses/courses').then((m) => m.AdminCourses),

@@ -9,6 +9,7 @@ import {
   writeBatch,
   type WriteBatch,
 } from 'firebase/firestore';
+import { ActivityLogService } from '../activity-log/activity-log.service';
 import { AuthService } from '../auth/auth.service';
 import { CourseStudentsService } from '../courses/course-students.service';
 import { CourseSubjectTeachersService } from '../courses/course-subject-teachers.service';
@@ -32,6 +33,7 @@ export class UsersService {
   private readonly courseTeachersService = inject(CourseTeachersService);
   private readonly courseSubjectTeachersService = inject(CourseSubjectTeachersService);
   private readonly userHistoryService = inject(UserHistoryService);
+  private readonly activityLogService = inject(ActivityLogService);
   private readonly userProfileService = inject(UserProfileService);
 
   private readonly _users = signal<UserProfile[]>([]);
@@ -208,6 +210,7 @@ export class UsersService {
    * — su unassign también revoca subjectAssignments cuando corresponde.
    */
   async remove(uid: string): Promise<void> {
+    const target = this._users().find((u) => u.uid === uid);
     const [courseStudentRows, courseTeacherRows, courseSubjectTeacherRows] = await Promise.all([
       this.courseStudentsService.fetchForStudent(uid),
       this.courseTeachersService.fetchForTeacher(uid),
@@ -223,5 +226,9 @@ export class UsersService {
 
     batch.delete(doc(this.firestore, 'users', uid));
     await batch.commit();
+    this.activityLogService.log('user_removed', {
+      targetName: target?.displayName ?? target?.email ?? uid,
+      targetEmail: target?.email ?? undefined,
+    });
   }
 }

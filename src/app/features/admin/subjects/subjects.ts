@@ -1,6 +1,7 @@
 import { NgTemplateOutlet } from '@angular/common';
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
 import { Router } from '@angular/router';
+import { ActivityLogService } from '../../../core/activity-log/activity-log.service';
 import { CourseSubjectTeachersService } from '../../../core/courses/course-subject-teachers.service';
 import { CourseSubjectsService } from '../../../core/courses/course-subjects.service';
 import { CoursesService } from '../../../core/courses/courses.service';
@@ -66,6 +67,7 @@ export class AdminSubjects {
   private readonly coursesService = inject(CoursesService);
   private readonly courseSubjectsService = inject(CourseSubjectsService);
   private readonly courseSubjectTeachersService = inject(CourseSubjectTeachersService);
+  private readonly activityLog = inject(ActivityLogService);
 
   protected readonly name = signal('');
   protected readonly code = signal('');
@@ -190,7 +192,9 @@ export class AdminSubjects {
 
     this.creating.set(true);
     try {
-      await this.subjectsService.create(this.name(), this.code());
+      const name = this.name();
+      await this.subjectsService.create(name, this.code());
+      this.activityLog.log('subject_created', { subjectName: name });
       this.name.set('');
       this.code.set('');
       this.toast.success(this.i18n.t('adminSubjects', 'created'));
@@ -288,6 +292,7 @@ export class AdminSubjects {
     this.removingId.set(subject.id);
     try {
       await this.subjectsService.remove(subject.id);
+      this.activityLog.log('subject_deleted', { subjectName: subject.name });
       this.toast.success(this.i18n.t('adminSubjects', 'deleted'));
     } catch (error) {
       console.error('[AdminSubjects]', error);
