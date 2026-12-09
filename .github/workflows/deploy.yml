@@ -3,10 +3,18 @@ name: Deploy to Firebase Hosting
 # Runs only after CI succeeds on a push to master -- never deploys code
 # that didn't pass typecheck/lint/test/build. `npm run deploy` (used here
 # too) only pushes Hosting, same as its documented local/manual meaning in
-# CLAUDE.md -- so firestore.rules/storage.rules/firestore.indexes.json get
-# their own explicit `firebase deploy` step below, unconditionally on every
-# run (idempotent if nothing changed), instead of relying on someone
+# CLAUDE.md -- so firestore.rules/firestore.indexes.json get their own
+# explicit `firebase deploy` step below, unconditionally on every run
+# (idempotent if nothing changed), instead of relying on someone
 # remembering to run it by hand after a rules PR merges.
+#
+# Storage is deliberately NOT deployed here: storage.rules is an unused
+# deny-all placeholder (nothing in the app uploads files -- see the
+# comment in storage.rules itself), and no default bucket was ever
+# provisioned for the icep-44c27 Firebase project. Standing one up just to
+# deploy an inert ruleset isn't worth it -- add the step back (and
+# provision the bucket in the Firebase console first) once a real
+# file-upload feature needs it.
 on:
   workflow_run:
     workflows: ['CI']
@@ -37,28 +45,19 @@ jobs:
 
       - run: npm run deploy
 
-      # Firestore and Storage deploy are split into separate `firebase
-      # deploy` invocations on purpose: the CLI groups all `--only` targets
-      # into one deploy and aborts the WHOLE thing on the first target's
-      # pre-check failure, so bundling them meant a Storage-only permission
-      # problem (service account missing access to check
-      # firebasestorage.googleapis.com's enablement) silently also skipped
-      # the Firestore rules/indexes deploy. KNOWN ISSUE as of 2026-11: the
-      # service account (FIREBASE_SERVICE_ACCOUNT_ICEP) currently lacks the
-      # `serviceusage.services.get` permission on the icep-44c27 GCP project
-      # itself, so BOTH steps below fail their enablement pre-check with
-      # "403 Permission denied to get service [...]" -- this needs a real
-      # IAM grant (e.g. Service Usage Consumer/Viewer) on that service
-      # account in Google Cloud Console, which nothing in this repo can fix.
-      # `continue-on-error` is on both steps for that reason: a step failing
-      # without it skips every later step in the same job, so without this
-      # a Firestore pre-check failure would also hide whether Storage's
-      # independently succeeds (and vice versa) once the permission is
-      # granted and only one of the two still has a real problem.
+      # KNOWN ISSUE as of 2026-12: this step still fails. The service
+      # account (FIREBASE_SERVICE_ACCOUNT_ICEP) was granted Service Usage
+      # Consumer, which gets `firebase deploy` past its own
+      # API-enablement pre-check -- but the next gate, validating
+      # firestore.rules itself, hits firebaserules.googleapis.com:test and
+      # fails with "403, The caller does not have permission". That needs
+      # the Firebase Rules Admin role (roles/firebaserules.admin) granted
+      # to the same service account in Google Cloud Console -- nothing in
+      # this repo can fix it. No `continue-on-error` here on purpose: a
+      # prior version of this workflow had it (to stop a Storage-step
+      # failure from hiding this one), and its masked "success" conclusion
+      # fooled a real deploy-health check into reporting this as fixed when
+      # it wasn't -- read the actual job log for this step, not just its
+      # pass/fail badge, before treating a rules change as live.
       - name: Deploy Firestore rules and indexes
-        continue-on-error: true
         run: npx firebase deploy --only firestore:rules,firestore:indexes
-
-      - name: Deploy Storage rules
-        continue-on-error: true
-        run: npx firebase deploy --only storage:rules
